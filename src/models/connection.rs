@@ -58,15 +58,23 @@ impl Connection {
     }
 
     /// The live connections `connector` made.
-    pub fn from_connector(connector: &ModelRef, connector_id: i64) -> Builder<Self> {
-        Self::live()
+    ///
+    /// # Errors
+    ///
+    /// [`UnsupportedKey`](crate::ConnectionsError::UnsupportedKey) when the reference's key
+    /// isn't an integer.
+    pub fn from_connector(connector: &ModelRef) -> crate::Result<Builder<Self>> {
+        Ok(Self::live()
             .filter(Self::connector_type.eq(connector.kind.as_str()))
-            .filter(Self::connector_id.eq(connector_id))
+            .filter(Self::connector_id.eq(crate::actions::support::key(connector)?)))
     }
 
-    /// Active: accepted and not expired (PHP's `active` scope).
+    /// Live and active: not trashed, accepted and not expired (PHP's `active` scope on its
+    /// soft-deleting query).
     pub fn is_live_and_active() -> Condition {
-        Self::status.eq(ConnectionStatus::Accepted) & (Self::expires_at.is_null() | Self::expires_at.gt(time::now()))
+        Self::deleted_at.is_null()
+            & Self::status.eq(ConnectionStatus::Accepted)
+            & (Self::expires_at.is_null() | Self::expires_at.gt(time::now()))
     }
 
     /// Expired: an expiry at or before now (PHP's `expired` scope).

@@ -30,11 +30,12 @@ impl BlockConnection {
             return Ok(connection);
         }
         support::guard_transition(connection.status, ConnectionStatus::Blocked)?;
-        update!(connection {
+        let updated = update!(connection {
             status: ConnectionStatus::Blocked
         })
-        .await?;
+        .await;
         support::invalidate(connector, connectable).await;
+        updated?;
         events::dispatch(ConnectionBlocked {
             connection: connection.clone(),
         })

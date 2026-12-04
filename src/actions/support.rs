@@ -98,13 +98,23 @@ pub(crate) async fn invalidate(connector: &ModelRef, connectable: &ModelRef) {
 }
 
 /// Runs `work` in a transaction (a savepoint when one is open), three attempts on a deadlock.
+/// A database error goes back to the framework as it is, so its retry test sees it.
 pub(crate) async fn transaction<T, F>(work: F) -> Result<T>
 where
     F: AsyncFnOnce() -> Result<T> + Clone,
 {
-    laravel::db::transaction_with_attempts(3, async move |_tx| work().await.map_err(laravel::Error::from))
+    laravel::db::transaction_with_attempts(3, async move |_tx| work().await.map_err(into_framework))
         .await
         .map_err(ConnectionsError::lift)
+}
+
+/// The framework error for a package error: a wrapped framework error unwrapped (the deadlock
+/// retry downcasts it to the database error), anything else wrapped.
+fn into_framework(error: ConnectionsError) -> laravel::Error {
+    match error {
+        ConnectionsError::Framework(error) => error,
+        other => laravel::Error::from(other),
+    }
 }
 
 /// Refuses a move the status machine doesn't allow.
@@ -146,5 +156,60 @@ pub(crate) fn resolve_expiry(
         None => config
             .expiry_default
             .map(|expiry| time::second(expiry.add_to(time::now()))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    use laravel::db::sqlx::{self, ConnectOptions};
+    use laravel::testing::prelude::*;
+
+    use super::*;
+
+    fn create() -> Application {
+        testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), crate::ConnectionsServiceProvider)
+            .with_envs([("DB_CONNECTION", "sqlite"), ("DATABASE_URL", "sqlite::memory:")])
+            .create()
+    }
+
+    /// A real `SQLITE_BUSY` from a second writer: the error the deadlock retry replays.
+    async fn busy() -> laravel::Error {
+        let path = std::env::temp_dir().join(format!("connections-busy-{}.sqlite", std::process::id()));
+        let options = sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(&path)
+            .create_if_missing(true)
+            .busy_timeout(std::time::Duration::ZERO);
+        let mut first = options.clone().connect().await.unwrap();
+        let mut second = options.connect().await.unwrap();
+        sqlx::query("BEGIN IMMEDIATE").execute(&mut first).await.unwrap();
+        let error = sqlx::query("BEGIN IMMEDIATE").execute(&mut second).await.unwrap_err();
+        let _ = std::fs::remove_file(&path);
+        laravel::Error::from(error)
+    }
+
+    #[laravel::test(app = create)]
+    async fn a_retryable_database_error_is_retried(app: Application) -> laravel::Result<()> {
+        let _ = &app;
+        let raw = busy().await;
+        let calls = AtomicU32::new(0);
+        let outcome = transaction(async || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Err::<(), _>(ConnectionsError::from(raw.clone()))
+        })
+        .await;
+        assert!(matches!(outcome, Err(ConnectionsError::Framework(_))));
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
+
+        let calls = AtomicU32::new(0);
+        let outcome = transaction(async || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            Err::<(), _>(ConnectionsError::MissingConnectable)
+        })
+        .await;
+        assert!(matches!(outcome, Err(ConnectionsError::MissingConnectable)));
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        Ok(())
     }
 }

@@ -1,5 +1,7 @@
 //! The package's input and output values (the PHP DTOs).
 
+use std::collections::HashSet;
+
 use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde::{Deserialize, Serialize};
@@ -115,9 +117,10 @@ impl PermissionSet {
         I: IntoIterator<Item = S>,
         S: Into<String>,
     {
+        let mut seen: HashSet<String> = self.0.iter().cloned().collect();
         for permission in permissions {
             let permission = permission.into();
-            if !self.0.contains(&permission) {
+            if seen.insert(permission.clone()) {
                 self.0.push(permission);
             }
         }
@@ -127,8 +130,8 @@ impl PermissionSet {
     /// The set without `permissions`.
     #[must_use]
     pub fn without<S: AsRef<str>>(mut self, permissions: &[S]) -> Self {
-        self.0
-            .retain(|permission| !permissions.iter().any(|removed| removed.as_ref() == permission));
+        let removed: HashSet<&str> = permissions.iter().map(AsRef::as_ref).collect();
+        self.0.retain(|permission| !removed.contains(permission.as_str()));
         self
     }
 

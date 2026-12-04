@@ -30,11 +30,12 @@ impl AcceptConnection {
             return Ok(connection);
         }
         support::guard_transition(connection.status, ConnectionStatus::Accepted)?;
-        update!(connection {
+        let updated = update!(connection {
             status: ConnectionStatus::Accepted
         })
-        .await?;
+        .await;
         support::invalidate(connector, connectable).await;
+        updated?;
         events::dispatch(ConnectionAccepted {
             connection: connection.clone(),
         })

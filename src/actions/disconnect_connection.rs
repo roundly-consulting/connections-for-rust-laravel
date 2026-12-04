@@ -25,11 +25,12 @@ impl DisconnectConnection {
     /// failure.
     pub async fn execute(&self, connector: &ModelRef, connectable: &ModelRef) -> Result<()> {
         let mut connection = support::find_or_fail(connector, connectable).await?;
-        update!(connection {
+        let updated = update!(connection {
             deleted_at: Some(time::now())
         })
-        .await?;
+        .await;
         support::invalidate(connector, connectable).await;
+        updated?;
         events::dispatch(ConnectionRemoved { connection }).await?;
         Ok(())
     }

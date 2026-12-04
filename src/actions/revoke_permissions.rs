@@ -54,8 +54,11 @@ impl RevokePermissions {
             }
             Ok(connection)
         })
-        .await?;
+        .await;
+        // Forgotten on failure too: a listener that fails after the commit leaves the write
+        // saved, and the request must not keep reading the old row.
         support::invalidate(connector, connectable).await;
+        let connection = connection?;
         Ok(connection)
     }
 }

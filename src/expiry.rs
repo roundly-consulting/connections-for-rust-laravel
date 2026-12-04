@@ -67,27 +67,42 @@ impl Expiry {
             .ok_or_else(invalid)
     }
 
-    /// `instant` plus this length of time.
+    /// `instant` plus this length of time. A sum past the latest instant the database layer
+    /// can hold (the end of year 9999) is that instant: "practically never", never a panic and
+    /// never an expiry in the past.
     #[must_use]
     pub fn add_to(&self, instant: Timestamp) -> Timestamp {
+        self.checked_add_to(instant).unwrap_or_else(latest)
+    }
+
+    fn checked_add_to(&self, instant: Timestamp) -> Option<Timestamp> {
         let mut at = instant;
         if self.months != 0 {
             let date = instant.to_zoned_datetime(TimeZone::UTC).datetime();
-            let total = i64::from(date.year()) * 12 + i64::from(date.month()) - 1 + self.months;
-            let year = i16::try_from(total.div_euclid(12)).unwrap_or(i16::MAX);
-            let month = i8::try_from(total.rem_euclid(12) + 1).unwrap_or(1);
+            let total = (i64::from(date.year()) * 12 + i64::from(date.month()) - 1).checked_add(self.months)?;
+            let year = i16::try_from(total.div_euclid(12)).ok()?;
+            let month = i8::try_from(total.rem_euclid(12) + 1).ok()?;
             // PHP overflows: day 31 of a 30-day month is the 1st of the next.
-            let first = civil::date(year, month, 1)
+            let first = civil::Date::new(year, month, 1)
+                .ok()?
                 .to_datetime(date.time())
                 .to_zoned_datetime(TimeZone::UTC)
-                .map_or(instant, |zoned| zoned.timestamp());
+                .ok()?
+                .timestamp();
             let days = i64::from(date.day()) - 1;
-            at = first
-                .checked_add(SignedDuration::from_secs(days * 86_400))
-                .unwrap_or(first);
+            at = first.checked_add(SignedDuration::from_secs(days * 86_400)).ok()?;
         }
-        at.checked_add(SignedDuration::from_secs(self.seconds)).unwrap_or(at)
+        at.checked_add(SignedDuration::from_secs(self.seconds)).ok()
     }
+}
+
+/// The latest whole second of year 9999, the end of what jiff and every supported database
+/// hold.
+fn latest() -> Timestamp {
+    civil::date(9999, 12, 31)
+        .at(23, 59, 59, 0)
+        .to_zoned_datetime(TimeZone::UTC)
+        .map_or(Timestamp::MAX, |zoned| zoned.timestamp())
 }
 
 fn iso(text: &str) -> Option<Expiry> {
@@ -99,18 +114,18 @@ fn iso(text: &str) -> Option<Expiry> {
     let mut expiry = Expiry::default();
     for (amount, unit) in designators(date)? {
         match unit {
-            'Y' => expiry.months += amount.checked_mul(12)?,
-            'M' => expiry.months += amount,
-            'W' => expiry.seconds += amount.checked_mul(7 * 86_400)?,
-            'D' => expiry.seconds += amount.checked_mul(86_400)?,
+            'Y' => expiry.months = expiry.months.checked_add(amount.checked_mul(12)?)?,
+            'M' => expiry.months = expiry.months.checked_add(amount)?,
+            'W' => expiry.seconds = expiry.seconds.checked_add(amount.checked_mul(7 * 86_400)?)?,
+            'D' => expiry.seconds = expiry.seconds.checked_add(amount.checked_mul(86_400)?)?,
             _ => return None,
         }
     }
     for (amount, unit) in designators(time)? {
         match unit {
-            'H' => expiry.seconds += amount.checked_mul(3_600)?,
-            'M' => expiry.seconds += amount.checked_mul(60)?,
-            'S' => expiry.seconds += amount,
+            'H' => expiry.seconds = expiry.seconds.checked_add(amount.checked_mul(3_600)?)?,
+            'M' => expiry.seconds = expiry.seconds.checked_add(amount.checked_mul(60)?)?,
+            'S' => expiry.seconds = expiry.seconds.checked_add(amount)?,
             _ => return None,
         }
     }
@@ -150,16 +165,18 @@ fn words(text: &str) -> Option<Expiry> {
             unit => unit,
         };
         let unit = unit.to_ascii_lowercase();
-        match unit.as_str() {
-            "year" | "years" | "y" | "yr" | "yrs" => expiry.months += amount.checked_mul(12)?,
-            "month" | "months" | "mo" | "mos" => expiry.months += amount,
-            "week" | "weeks" | "w" => expiry.seconds += amount.checked_mul(7 * 86_400)?,
-            "day" | "days" | "d" => expiry.seconds += amount.checked_mul(86_400)?,
-            "hour" | "hours" | "h" => expiry.seconds += amount.checked_mul(3_600)?,
-            "minute" | "minutes" | "min" | "mins" | "m" => expiry.seconds += amount.checked_mul(60)?,
-            "second" | "seconds" | "sec" | "secs" | "s" => expiry.seconds += amount,
+        let (months, seconds) = match unit.as_str() {
+            "year" | "years" | "y" | "yr" | "yrs" => (amount.checked_mul(12)?, 0),
+            "month" | "months" | "mo" | "mos" => (amount, 0),
+            "week" | "weeks" | "w" => (0, amount.checked_mul(7 * 86_400)?),
+            "day" | "days" | "d" => (0, amount.checked_mul(86_400)?),
+            "hour" | "hours" | "h" => (0, amount.checked_mul(3_600)?),
+            "minute" | "minutes" | "min" | "mins" | "m" => (0, amount.checked_mul(60)?),
+            "second" | "seconds" | "sec" | "secs" | "s" => (0, amount),
             _ => return None,
-        }
+        };
+        expiry.months = expiry.months.checked_add(months)?;
+        expiry.seconds = expiry.seconds.checked_add(seconds)?;
         any = true;
     }
     any.then_some(expiry)

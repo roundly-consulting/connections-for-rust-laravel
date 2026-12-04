@@ -30,8 +30,9 @@ impl RestoreConnection {
         let Some(mut trashed) = support::find_trashed(connector, connectable).await? else {
             return self.create.execute(connector, connectable, ConnectionData::new()).await;
         };
-        update!(trashed { deleted_at: None }).await?;
+        let updated = update!(trashed { deleted_at: None }).await;
         support::invalidate(connector, connectable).await;
+        updated?;
         events::dispatch(ConnectionRestored {
             connection: trashed.clone(),
         })

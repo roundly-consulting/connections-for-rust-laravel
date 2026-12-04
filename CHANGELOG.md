@@ -17,3 +17,14 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
 - Nine events with the PHP names and payloads, dispatched after commit.
 - `connections:prune` and `connections:notify-expiring --days=7`.
 - `authorize()`: the PHP Gate hook's answer for host policies (`CONNECTIONS_GATE_WILDCARDS`).
+
+### Fixed
+
+- A very long expiry (`CONNECTIONS_EXPIRY_DEFAULT=8000 years`, `expires_in(Duration::MAX)`) no
+  longer panics or creates an already-expired connection; it is capped at the end of year 9999.
+- Writes retry a deadlock or busy database three times, as documented.
+- A write whose listener fails after the commit still forgets the pair's cached connection.
+- A key spelled `"007"` shares the request cache entry of key `7`.
+- `PermissionSet` builds and subtracts in linear time.
+- `Connection::from_connector` takes the connector's own key; `Connection::is_live_and_active()`
+  skips trashed rows.

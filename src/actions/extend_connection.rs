@@ -31,11 +31,12 @@ impl ExtendConnection {
         expires_at: Option<Timestamp>,
     ) -> Result<Connection> {
         let mut connection = support::find_or_fail(connector, connectable).await?;
-        update!(connection {
+        let updated = update!(connection {
             expires_at: expires_at.map(time::second)
         })
-        .await?;
+        .await;
         support::invalidate(connector, connectable).await;
+        updated?;
         events::dispatch(ConnectionUpdated {
             connection: connection.clone(),
         })
