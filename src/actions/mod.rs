@@ -1,6 +1,51 @@
-//! The package's use cases. The manager calls them; call them directly when you need one
-//! without the container.
+//! The package's use cases, one struct each. The manager calls them; call them directly when you
+//! need one without the container.
 
-mod greet;
+mod accept_connection;
+mod authorize_through_connection;
+mod block_connection;
+mod bulk_connect;
+mod bulk_disconnect;
+mod bulk_grant;
+mod bulk_revoke;
+mod check_permissions;
+mod clear_permissions;
+mod connections_exist;
+mod create_connection;
+mod disconnect_connection;
+mod extend_connection;
+mod find_connection;
+mod grant_permissions;
+mod list_connections;
+mod notify_expiring_connections;
+mod prune_connections;
+mod restore_connection;
+mod revoke_permissions;
+pub(crate) mod support;
+mod sync_connections;
+mod sync_permissions;
+mod toggle_connection;
 
-pub use greet::Greet;
+pub use accept_connection::AcceptConnection;
+pub use authorize_through_connection::AuthorizeThroughConnection;
+pub use block_connection::BlockConnection;
+pub use bulk_connect::BulkConnect;
+pub use bulk_disconnect::BulkDisconnect;
+pub use bulk_grant::BulkGrant;
+pub use bulk_revoke::BulkRevoke;
+pub use check_permissions::CheckPermissions;
+pub use clear_permissions::ClearPermissions;
+pub use connections_exist::ConnectionsExist;
+pub use create_connection::CreateConnection;
+pub use disconnect_connection::DisconnectConnection;
+pub use extend_connection::ExtendConnection;
+pub use find_connection::FindConnection;
+pub use grant_permissions::GrantPermissions;
+pub use list_connections::ListConnections;
+pub use notify_expiring_connections::NotifyExpiringConnections;
+pub use prune_connections::PruneConnections;
+pub use restore_connection::RestoreConnection;
+pub use revoke_permissions::RevokePermissions;
+pub use sync_connections::SyncConnections;
+pub use sync_permissions::SyncPermissions;
+pub use toggle_connection::ToggleConnection;

@@ -1,39 +1,71 @@
-//! Package Template for Laravel Rust.
+//! Connections for Laravel Rust: typed, permissioned relationships between any two models.
+//!
+//! A connection points from a connector (a user) to a connectable (a team, a project) and
+//! carries a permission set with wildcards (`posts.*`, `*`), a status (pending, accepted,
+//! blocked), an optional expiry and free-form meta. Disconnects are soft, so a block outlives
+//! them. The Rust twin of `connections-for-laravel`: same table, same rules.
 //!
 //! The public API comes in three layers that run the same code:
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
+//! - [`connections()`]: the facade stand-in, resolving the [`ConnectionsApi`] contract from the
+//!   container (a test can swap in [`ConnectionsFake`]); [`between()`] / [`from()`] build on it,
+//!   and so does the [`HasConnections`] trait for host models;
+//! - [`ConnectionsManager`]: the contract's implementation, for dependency injection;
 //! - [`actions`]: the use cases themselves.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
+//! Register [`ConnectionsServiceProvider`] in your application:
 //!
 //! ```ignore
 //! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
+//!     providers.add(connections_for_rust_laravel::ConnectionsServiceProvider);
 //! });
 //! ```
 
 use laravel::container::Inject;
 
 pub mod actions;
+mod cache;
+/// The `connections:*` console commands.
+pub mod commands;
 mod config;
 mod contract;
+pub mod data;
+mod error;
+pub mod events;
+mod expiry;
 mod fake;
 mod manager;
+mod matching;
+pub mod models;
+mod pending;
 mod provider;
+mod status;
+mod time;
+mod traits;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
-
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
+pub use cache::key_for as cache_key;
+pub use config::ConnectionsConfig;
+pub use contract::ConnectionsApi;
+pub use data::{
+    ConnectionData, ConnectionQuery, PermissionCheck, PermissionSet, Require, SyncResult, SyncTarget, Timing,
+};
+pub use error::{ConnectionsError, Result};
+pub use expiry::{Expiry, InvalidExpiry};
+pub use fake::{ConnectionsFake, RecordedOperation, Verb};
+pub use manager::ConnectionsManager;
+pub use matching::{granting_patterns, wildcard_matches};
+pub use models::{Connection, ConnectionFactory};
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+pub use pending::{PairPermissions, PendingConnection, between, from};
+pub use provider::ConnectionsServiceProvider;
+pub use status::{ConnectionStatus, UnknownStatus};
+pub use traits::{Connectable, HasConnections};
 
 /// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
+///
+/// # Errors
+///
+/// When the provider isn't registered.
+pub async fn connections() -> laravel::Result<Inject<dyn ConnectionsApi>> {
+    laravel::resolve::<dyn ConnectionsApi>().await
 }

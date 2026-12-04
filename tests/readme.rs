@@ -1,62 +1,57 @@
 //! The README's usage example, run as written.
 
+mod common;
+
 use std::sync::Arc;
 
+use common::{Team, User};
+use connections_for_rust_laravel::{ConnectionsApi, ConnectionsFake, Expiry, HasConnections, between};
+use laravel::model::create;
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
 
-fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
-}
-
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
-}
-
-#[laravel::test(app = create)]
+#[laravel::test(app = common::create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
     let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    let user = create!(User { name: "Ada" }).await?;
+    let team = create!(Team { name: "Acme" }).await?;
+    let other_team = create!(Team { name: "Globex" }).await?;
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    between(&user, &team)
+        .with_permissions(["posts.*", "billing.view"])
+        .expires_in(Expiry::parse("30 days")?)
+        .connect()
+        .await?;
+
+    assert!(
+        user.has_permission_through_connection(&team, "posts.edit", false)
+            .await?
+    );
+    assert!(
+        !user
+            .has_permission_through_connection(&team, "billing.edit", false)
+            .await?
+    );
+
+    // Invitations: pending until the other side accepts.
+    user.invite_connection(&other_team).await?;
+    other_team.accept_connection_from(&user).await?;
+
+    user.revoke_through_connection(&team, ["posts.*"]).await?;
+    user.disconnect_from(&team).await?;
+
+    assert!(user.is_connected_to(&other_team).await?);
+    assert!(!user.is_connected_to(&team).await?);
     Ok(())
 }
 
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
+#[laravel::test(app = common::create)]
+async fn the_readme_fake_example_works(app: Application) -> laravel::Result<()> {
+    let user = create!(User { name: "Ada" }).await?;
+    let team = create!(Team { name: "Acme" }).await?;
+
+    let fake = Arc::new(ConnectionsFake::default());
+    app.swap_as(fake.clone() as Arc<dyn ConnectionsApi>);
+    user.grant_through_connection(&team, ["posts.edit"]).await?;
+    fake.assert_granted(&user, &team, Some("posts.edit"));
     Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }
