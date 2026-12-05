@@ -53,7 +53,7 @@ pub(crate) fn builder(query: &ConnectionQuery) -> Result<Builder<Connection>> {
     if let Some(permission) = &query.permission {
         builder = builder.filter(Connection::grants(permission));
     }
-    if query.checked && support::config().enforce_active_on_check {
+    if query.checked && support::config()?.enforce_active_on_check {
         builder = builder.filter(Connection::is_live_and_active());
     }
     Ok(builder)

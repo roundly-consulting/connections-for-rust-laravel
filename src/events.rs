@@ -79,7 +79,7 @@ pub struct ConnectionExpiring {
 
 /// Dispatches `event` unless `CONNECTIONS_EVENTS_ENABLED` is off.
 pub(crate) async fn dispatch<E: Send + Sync + 'static>(event: E) -> laravel::Result<()> {
-    if laravel::config().section::<crate::ConnectionsConfig>().events_enabled {
+    if crate::actions::support::config()?.events_enabled {
         laravel::event::dispatch(event).await?;
     }
     Ok(())

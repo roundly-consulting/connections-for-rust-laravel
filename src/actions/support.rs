@@ -2,6 +2,7 @@
 //! `ResolvesConfigDefaults` concerns).
 
 use laravel::db::Builder;
+use package_toolkit_for_rust_laravel::app;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::cache;
@@ -12,18 +13,18 @@ use crate::models::Connection;
 use crate::status::ConnectionStatus;
 use crate::time;
 
-/// The package settings.
-pub(crate) fn config() -> ConnectionsConfig {
-    laravel::config().section::<ConnectionsConfig>().clone()
+/// The package settings; an error, not a panic, outside a running application.
+pub(crate) fn config() -> Result<ConnectionsConfig> {
+    app::ensure_running("connections")?;
+    Ok(laravel::config().section::<ConnectionsConfig>().clone())
 }
 
-/// A model's integer key (only `bigint` keys are supported).
+/// A model's integer key (only `bigint` keys are supported), in its canonical spelling only:
+/// `7` or `"7"`, never `"07"`, `"+7"` or `" 7"`, so one row never answers to many keys.
 pub(crate) fn key(model: &ModelRef) -> Result<i64> {
     model
-        .id
-        .to_string()
-        .parse()
-        .map_err(|_| ConnectionsError::UnsupportedKey(format!("{}:{}", model.kind, model.id)))
+        .int_key()
+        .ok_or_else(|| ConnectionsError::UnsupportedKey(format!("{}:{}", model.kind, model.id)))
 }
 
 /// Every row of the pair, trashed included (the unique index spans them all).

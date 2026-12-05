@@ -6,6 +6,16 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
 
 ## Unreleased
 
+### Changed
+
+- `connections()`, `ConnectionsManager` and the actions return an error instead of panicking
+  outside a running application.
+- Host keys are read only in their canonical spelling: the string `"7"` is the integer `7`, and
+  `"07"`, `"+7"` or `" 7"` are refused (`UnsupportedKey`) instead of being read as `7`.
+- The enums' `Helpers` is re-exported at the crate root; the README installs with a plain
+  `cargo add` line.
+- CI runs the doctests.
+
 ### Added
 
 - The Laravel Rust twin of `connections-for-laravel`: the `connections` table (schema-identical to
@@ -24,7 +34,7 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
   longer panics or creates an already-expired connection; it is capped at the end of year 9999.
 - Writes retry a deadlock or busy database three times, as documented.
 - A write whose listener fails after the commit still forgets the pair's cached connection.
-- A key spelled `"007"` shares the request cache entry of key `7`.
+- The string key `"7"` shares the request cache entry of key `7`.
 - `PermissionSet` builds and subtracts in linear time.
 - `Connection::from_connector` takes the connector's own key; `Connection::is_live_and_active()`
   skips trashed rows.

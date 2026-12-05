@@ -1,4 +1,4 @@
-//! Fixes from the wave 2b dual review: extreme expiries, non-canonical keys in the request
+//! Fixes from the wave 2b dual review: extreme expiries, non-canonical keys (refused), the request
 //! cache, large permission sets, the cache after a failing listener, and the model helpers.
 
 mod common;
@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 use common::{Team, User};
 use connections_for_rust_laravel::data::{ConnectionData, PermissionCheck, PermissionSet};
 use connections_for_rust_laravel::events::ConnectionPermissionsChanged;
-use connections_for_rust_laravel::{Connection, Expiry, HasConnections, ModelRef, between, cache_key, connections};
+use connections_for_rust_laravel::{
+    Connection, ConnectionsError, Expiry, HasConnections, ModelRef, between, cache_key, connections,
+};
 use laravel::event::Event;
 use laravel::model::update;
 use laravel::testing::prelude::*;
@@ -54,25 +56,33 @@ async fn a_long_default_expiry_connects_and_stays_active(app: Application) -> la
 }
 
 #[laravel::test(app = common::create)]
-async fn a_padded_key_is_cached_under_the_rows_key(app: Application) -> laravel::Result<()> {
+async fn only_the_canonical_spelling_of_a_key_reaches_the_row(app: Application) -> laravel::Result<()> {
     let (user, team) = pair().await?;
     let connector = ModelRef::of(&user);
     let canonical = ModelRef::of(&team);
-    let padded = ModelRef::new("team", format!("00{}", team.id));
-    assert_eq!(cache_key(&connector, &padded), cache_key(&connector, &canonical));
+    let spelled = ModelRef::new("team", team.id.to_string());
+    assert_eq!(cache_key(&connector, &spelled), cache_key(&connector, &canonical));
     app.scope(async || {
         let api = connections().await?;
         api.grant(&connector, &canonical, vec!["posts.edit".to_owned()]).await?;
         assert!(
-            api.check(&connector, &padded, PermissionCheck::one("posts.edit"))
+            api.check(&connector, &spelled, PermissionCheck::one("posts.edit"))
                 .await?
         );
-        api.revoke(&connector, &canonical, vec!["posts.edit".to_owned()])
-            .await?;
-        assert!(
-            !api.check(&connector, &padded, PermissionCheck::one("posts.edit"))
-                .await?
-        );
+        for alias in [
+            format!("0{}", team.id),
+            format!("+{}", team.id),
+            format!(" {}", team.id),
+        ] {
+            let alias = ModelRef::new("team", alias);
+            assert_ne!(cache_key(&connector, &alias), cache_key(&connector, &canonical));
+            let refused = api.check(&connector, &alias, PermissionCheck::one("posts.edit")).await;
+            assert!(matches!(refused, Err(ConnectionsError::UnsupportedKey(_))), "{alias:?}");
+            assert!(matches!(
+                between(&connector, &alias).connect().await,
+                Err(ConnectionsError::UnsupportedKey(_))
+            ));
+        }
         Ok::<_, laravel::Error>(())
     })
     .await

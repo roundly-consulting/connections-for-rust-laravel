@@ -58,7 +58,7 @@ impl CreateConnection {
             if let Some(existing) = support::lock_existing(connector, connectable).await? {
                 return apply_to(existing, &data).await;
             }
-            let fresh = Fresh::of(&data);
+            let fresh = Fresh::of(&data)?;
             let created = laravel::db::transaction(async |_tx| {
                 create!(Connection {
                     connector_type: connector.kind.as_str(),
@@ -132,14 +132,14 @@ struct Fresh {
 }
 
 impl Fresh {
-    fn of(data: &ConnectionData) -> Self {
-        let config = support::config();
-        Self {
+    fn of(data: &ConnectionData) -> Result<Self> {
+        let config = support::config()?;
+        Ok(Self {
             permissions: support::resolve_permissions(data.permissions.as_ref(), &config),
             expires_at: support::resolve_expiry(data.expires_at, &config),
             status: data.status.unwrap_or(config.default_status),
             meta: data.meta.clone(),
-        }
+        })
     }
 }
 
@@ -154,7 +154,7 @@ async fn apply_to(mut connection: Connection, data: &ConnectionData) -> Result<W
         write_supplied(&mut connection, data, false, true).await?;
         return Ok(Written::Restored(connection));
     }
-    let fresh = Fresh::of(data);
+    let fresh = Fresh::of(data)?;
     update!(connection {
         permissions: Json(fresh.permissions),
         expires_at: fresh.expires_at,

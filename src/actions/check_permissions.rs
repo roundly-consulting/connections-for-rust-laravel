@@ -27,7 +27,7 @@ impl CheckPermissions {
     ///
     /// A non-integer key, or a database failure.
     pub async fn execute(&self, connector: &ModelRef, connectable: &ModelRef, check: &PermissionCheck) -> Result<bool> {
-        let config = support::config();
+        let config = support::config()?;
         let connection = if config.cache_enabled {
             let key = cache::key_for(connector, connectable);
             match cache::get(&key).await {

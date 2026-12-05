@@ -55,6 +55,8 @@ pub use fake::{ConnectionsFake, RecordedOperation, Verb};
 pub use manager::ConnectionsManager;
 pub use matching::{granting_patterns, wildcard_matches};
 pub use models::{Connection, ConnectionFactory};
+// Hosts read the status labels (`Helpers`) without adding the enums crate themselves.
+pub use enums_for_rust_laravel::Helpers;
 pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 pub use pending::{PairPermissions, PendingConnection, between, from};
 pub use provider::ConnectionsServiceProvider;
@@ -65,7 +67,8 @@ pub use traits::{Connectable, HasConnections};
 ///
 /// # Errors
 ///
-/// When the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application (never a panic), or the container's error when the provider isn't registered.
 pub async fn connections() -> laravel::Result<Inject<dyn ConnectionsApi>> {
-    laravel::resolve::<dyn ConnectionsApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn ConnectionsApi>().await
 }

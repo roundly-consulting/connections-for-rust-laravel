@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use laravel::context::Context;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::models::Connection;
 
@@ -22,9 +22,9 @@ async fn store() -> Option<Arc<Store>> {
     Some(laravel::context::once(async || Arc::new(Store::default())).await)
 }
 
-/// The cache key of a pair: `Connector#user#1#Connectable#team#2`, as in PHP. A string key that
-/// reads as an integer (`"007"`) is that integer, the row the database finds for it, so every
-/// spelling of a pair shares one entry.
+/// The cache key of a pair: `Connector#user#1#Connectable#team#2`, as in PHP. A canonical string
+/// key (`"7"`) is that integer, so both spellings of a pair share one entry; any other string
+/// (`"07"`, a UUID) stays as written, and the actions refuse it.
 #[must_use]
 pub fn key_for(connector: &ModelRef, connectable: &ModelRef) -> String {
     format!(
@@ -37,10 +37,9 @@ pub fn key_for(connector: &ModelRef, connectable: &ModelRef) -> String {
 }
 
 fn canonical_id(model: &ModelRef) -> String {
-    match &model.id {
-        RefKey::Int(id) => id.to_string(),
-        RefKey::String(text) => text.parse::<i64>().map_or_else(|_| text.clone(), |id| id.to_string()),
-    }
+    model
+        .int_key()
+        .map_or_else(|| model.id.to_string(), |id| id.to_string())
 }
 
 /// The cached lookup of `key`: `Some(None)` when the pair was looked up and had no connection.

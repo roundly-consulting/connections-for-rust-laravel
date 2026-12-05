@@ -35,7 +35,7 @@ impl AuthorizeThroughConnection {
         if !self.check.execute(user, target, &PermissionCheck::one(ability)).await? {
             return Ok(None);
         }
-        if !support::config().gate_wildcards && !grants_exactly(user, ability, target).await? {
+        if !support::config()?.gate_wildcards && !grants_exactly(user, ability, target).await? {
             return Ok(None);
         }
         Ok(Some(true))
