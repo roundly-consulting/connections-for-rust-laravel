@@ -36,7 +36,12 @@ cargo add connections-for-rust-laravel
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql`
-or `database-sqlite`) completes the build.
+or `database-sqlite`) completes the build. Models keyed by UUID or ULID (`CONNECTIONS_KEY_TYPE`)
+enable the matching feature:
+
+```toml
+connections-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+```
 
 Register the provider; its migration runs with yours:
 

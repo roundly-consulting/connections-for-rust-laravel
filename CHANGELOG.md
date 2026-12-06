@@ -18,6 +18,10 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
 
 ### Added
 
+- UUID and ULID keys, as in PHP: the `uuid-keys` / `ulid-keys` features retype the connector and
+  connectable columns and `SyncResult`'s keys (`CONNECTIONS_KEY_TYPE`, `HostKey`,
+  `host_key_type()`); a mismatched variable stops the boot. CI runs both builds on SQLite and
+  PostgreSQL.
 - The Laravel Rust twin of `connections-for-laravel`: the `connections` table (schema-identical to
   PHP), the `Connection` model and factory, wildcard permissions (`*`, `posts.*`) with PHP's
   `Str::is` rules, the pending → accepted → blocked status machine (only accept lifts a block),

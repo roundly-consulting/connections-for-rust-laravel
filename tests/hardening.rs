@@ -1,6 +1,8 @@
 //! Fixes from the wave 2b dual review: extreme expiries, non-canonical keys (refused), the request
 //! cache, large permission sets, the cache after a failing listener, and the model helpers.
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::time::{Duration, Instant};

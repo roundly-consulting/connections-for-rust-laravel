@@ -1,5 +1,7 @@
 //! The README's usage example, run as written.
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::sync::Arc;

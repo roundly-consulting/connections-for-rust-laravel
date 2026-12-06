@@ -1,6 +1,8 @@
 //! The PHP twin's contract fixtures: schema, permission rules, stored rows, cache key and error
 //! messages.
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use common::{Team, User};

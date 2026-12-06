@@ -22,7 +22,9 @@ pub struct ConnectionsConfig {
     #[env("CONNECTIONS_TABLE", default = "connections")]
     pub table: String,
 
-    /// The key type of connected models (`CONNECTIONS_KEY_TYPE`): only `bigint` is supported.
+    /// The key type of connected models (`CONNECTIONS_KEY_TYPE`: `bigint`, `uuid` or `ulid`). It
+    /// must be the type this build stores ([`host_key_type`](crate::host_key_type)): `uuid` and
+    /// `ulid` need the `uuid-keys` / `ulid-keys` feature.
     #[env("CONNECTIONS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -76,11 +78,27 @@ impl ConnectionsConfig {
             self.table.trim(),
             &["connections"],
         )?;
+        let key_type = self.key_type.trim().to_ascii_lowercase();
+        let key_type = if key_type.is_empty() {
+            "bigint".to_owned()
+        } else {
+            key_type
+        };
         package_toolkit_for_rust_laravel::config::ensure_one_of(
             "CONNECTIONS_KEY_TYPE",
-            self.key_type.trim(),
-            &["bigint"],
+            &key_type,
+            &["bigint", "uuid", "ulid"],
         )?;
+        if key_type != crate::keys::host_key_type() {
+            return Err(ConfigError::invalid(
+                "CONNECTIONS_KEY_TYPE",
+                &self.key_type,
+                format!(
+                    "expected {}, the type this build stores (enable the `uuid-keys` or `ulid-keys` feature for another)",
+                    crate::keys::host_key_type()
+                ),
+            ));
+        }
         if let Some(blank) = self
             .default_permissions
             .iter()

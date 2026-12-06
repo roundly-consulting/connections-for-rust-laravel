@@ -1,5 +1,7 @@
 //! The fake: a pass-through that records every write (the PHP `ConnectionFakeTest`).
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use std::sync::Arc;

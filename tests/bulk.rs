@@ -1,5 +1,7 @@
 //! Bulk verbs and the `sync` reconcile (the PHP `Bulk` suite).
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use common::Team;

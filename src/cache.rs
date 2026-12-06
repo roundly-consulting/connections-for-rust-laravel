@@ -22,9 +22,10 @@ async fn store() -> Option<Arc<Store>> {
     Some(laravel::context::once(async || Arc::new(Store::default())).await)
 }
 
-/// The cache key of a pair: `Connector#user#1#Connectable#team#2`, as in PHP. A canonical string
-/// key (`"7"`) is that integer, so both spellings of a pair share one entry; any other string
-/// (`"07"`, a UUID) stays as written, and the actions refuse it.
+/// The cache key of a pair: `Connector#user#1#Connectable#team#2`, as in PHP. A canonical spelling
+/// of the build's key (`"7"` for `7`, a lower-case ULID for its upper-case one) is that key, so
+/// every spelling of a pair shares one entry; any other key (`"07"`) stays as written, and the
+/// actions refuse it.
 #[must_use]
 pub fn key_for(connector: &ModelRef, connectable: &ModelRef) -> String {
     format!(
@@ -37,9 +38,7 @@ pub fn key_for(connector: &ModelRef, connectable: &ModelRef) -> String {
 }
 
 fn canonical_id(model: &ModelRef) -> String {
-    model
-        .int_key()
-        .map_or_else(|| model.id.to_string(), |id| id.to_string())
+    crate::keys::parse(&model.id).map_or_else(|| model.id.to_string(), |id| id.to_string())
 }
 
 /// The cached lookup of `key`: `Some(None)` when the pair was looked up and had no connection.

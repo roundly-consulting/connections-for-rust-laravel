@@ -217,11 +217,11 @@ impl From<ModelRef> for SyncTarget {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SyncResult {
     /// Connectables connected afresh.
-    pub attached: Vec<i64>,
+    pub attached: Vec<crate::keys::HostKey>,
     /// Connectables disconnected.
-    pub detached: Vec<i64>,
+    pub detached: Vec<crate::keys::HostKey>,
     /// Connectables whose existing connection was updated.
-    pub updated: Vec<i64>,
+    pub updated: Vec<crate::keys::HostKey>,
 }
 
 impl SyncResult {

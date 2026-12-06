@@ -1,5 +1,6 @@
 //! A bad setting stops the application at boot, naming the variable.
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
 // The test app runs async tests that only read config.
 #![allow(clippy::unused_async)]
 

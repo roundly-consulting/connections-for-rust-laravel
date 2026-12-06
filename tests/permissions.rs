@@ -1,6 +1,8 @@
 //! Grants, revocations, syncs, wildcards, access enforcement and the request cache (the PHP
 //! `Permissions`, `Status/AccessEnforcement`, `Scopes` and `Feature/CacheScope` suites).
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use common::{Team, User};

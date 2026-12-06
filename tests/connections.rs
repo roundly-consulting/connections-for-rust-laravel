@@ -1,6 +1,8 @@
 //! Connecting, reconnecting, the status machine, defaults, meta and revival (the PHP `Actions`,
 //! `Status`, `Dx` and `Metadata` suites).
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use common::{Team, User};

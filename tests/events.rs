@@ -1,5 +1,7 @@
 //! The package's events (the PHP `EventsTest` and status-event suites).
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use common::{Team, User};

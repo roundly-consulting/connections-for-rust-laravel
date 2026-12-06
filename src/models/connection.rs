@@ -23,11 +23,11 @@ pub struct Connection {
     /// The connector's morph name.
     pub connector_type: String,
     /// The connector's key.
-    pub connector_id: i64,
+    pub connector_id: crate::keys::HostKey,
     /// The connectable's morph name.
     pub connectable_type: String,
     /// The connectable's key.
-    pub connectable_id: i64,
+    pub connectable_id: crate::keys::HostKey,
     /// The granted permissions, in the order they were granted. `*` grants everything, a
     /// segment wildcard (`posts.*`) a family.
     pub permissions: Json<Vec<String>>,
@@ -190,9 +190,9 @@ impl ConnectionFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Connection> {
         create!(Connection {
             connector_type: "connector",
-            connector_id: fake.number(1_i64..10_000_000),
+            connector_id: crate::keys::fake(fake),
             connectable_type: "connectable",
-            connectable_id: fake.number(1_i64..10_000_000),
+            connectable_id: crate::keys::fake(fake),
             permissions: Json(Vec::<String>::new()),
             status: ConnectionStatus::Accepted,
         })

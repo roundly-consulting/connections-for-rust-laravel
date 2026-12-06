@@ -34,6 +34,7 @@ mod error;
 pub mod events;
 mod expiry;
 mod fake;
+mod keys;
 mod manager;
 mod matching;
 pub mod models;
@@ -52,6 +53,7 @@ pub use data::{
 pub use error::{ConnectionsError, Result};
 pub use expiry::{Expiry, InvalidExpiry};
 pub use fake::{ConnectionsFake, RecordedOperation, Verb};
+pub use keys::{HostKey, host_key_type};
 pub use manager::ConnectionsManager;
 pub use matching::{granting_patterns, wildcard_matches};
 pub use models::{Connection, ConnectionFactory};

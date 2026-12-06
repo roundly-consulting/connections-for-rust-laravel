@@ -1,5 +1,6 @@
 //! The `connections` table, column for column the PHP twin's `create_connections_table.php`
-//! (bigint keys).
+//! (`morphKey(.., KeyType::fromConfig('connections.key_type'))`): bigint keys by default, UUID or
+//! ULID keys with the `uuid-keys` / `ulid-keys` feature.
 
 use laravel::db::AnyTransaction;
 
@@ -7,8 +8,21 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("connections", |table| {
             table.id();
-            table.morphs("connector");
-            table.morphs("connectable");
+            #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
+            {
+                table.morphs("connector");
+                table.morphs("connectable");
+            }
+            #[cfg(feature = "uuid-keys")]
+            {
+                table.uuid_morphs("connector");
+                table.uuid_morphs("connectable");
+            }
+            #[cfg(feature = "ulid-keys")]
+            {
+                table.ulid_morphs("connector");
+                table.ulid_morphs("connectable");
+            }
             // jsonb, not json: PostgreSQL can compare and index it (the permission scope's
             // containment), as in the PHP twin. SQLite and MySQL store the same as json.
             table.jsonb("permissions");

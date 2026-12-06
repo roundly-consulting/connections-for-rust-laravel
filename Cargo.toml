@@ -21,6 +21,11 @@ sqlite = ["laravel-rust/database-sqlite", "package-toolkit-for-rust-laravel/sqli
 postgres = ["laravel-rust/database-postgres", "package-toolkit-for-rust-laravel/postgres"]
 mysql = ["laravel-rust/database-mysql", "package-toolkit-for-rust-laravel/mysql"]
 
+## Connectors and connectables keyed by UUID (`CONNECTIONS_KEY_TYPE=uuid`) instead of an integer.
+uuid-keys = []
+## Connectors and connectables keyed by ULID (`CONNECTIONS_KEY_TYPE=ulid`) instead of an integer.
+ulid-keys = []
+
 [package.metadata.docs.rs]
 features = ["sqlite"]
 

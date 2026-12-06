@@ -1,5 +1,7 @@
 //! `connections:prune` and `connections:notify-expiring`.
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use connections_for_rust_laravel::events::ConnectionExpiring;

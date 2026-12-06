@@ -47,8 +47,9 @@ pub enum ConnectionsError {
     #[error("No connectables were provided. Call toMany() with at least one model before a bulk verb.")]
     MissingConnectables,
 
-    /// A model whose key the table can't store (only integer keys are supported).
-    #[error("The model [{0}] has a key the connections table cannot store: only integer keys are supported.")]
+    /// A model whose key the table can't store: an integer (`CONNECTIONS_KEY_TYPE=bigint`), or a
+    /// UUID / ULID with the `uuid-keys` / `ulid-keys` feature, each in its canonical spelling.
+    #[error("The model [{model}] has a key the connections table cannot store: only {kind} keys are supported.", model = .0, kind = crate::keys::described())]
     UnsupportedKey(String),
 
     /// A database or framework failure.

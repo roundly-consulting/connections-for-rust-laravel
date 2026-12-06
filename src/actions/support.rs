@@ -9,6 +9,7 @@ use crate::cache;
 use crate::config::ConnectionsConfig;
 use crate::data::PermissionSet;
 use crate::error::{ConnectionsError, Result};
+use crate::keys::{self, HostKey};
 use crate::models::Connection;
 use crate::status::ConnectionStatus;
 use crate::time;
@@ -19,12 +20,10 @@ pub(crate) fn config() -> Result<ConnectionsConfig> {
     Ok(laravel::config().section::<ConnectionsConfig>().clone())
 }
 
-/// A model's integer key (only `bigint` keys are supported), in its canonical spelling only:
-/// `7` or `"7"`, never `"07"`, `"+7"` or `" 7"`, so one row never answers to many keys.
-pub(crate) fn key(model: &ModelRef) -> Result<i64> {
-    model
-        .int_key()
-        .ok_or_else(|| ConnectionsError::UnsupportedKey(format!("{}:{}", model.kind, model.id)))
+/// A model's key as this build stores it ([`HostKey`]), in its canonical spelling only: `7` or
+/// `"7"`, never `"07"`, `"+7"` or `" 7"`, so one row never answers to many keys.
+pub(crate) fn key(model: &ModelRef) -> Result<HostKey> {
+    keys::parse(&model.id).ok_or_else(|| ConnectionsError::UnsupportedKey(format!("{}:{}", model.kind, model.id)))
 }
 
 /// Every row of the pair, trashed included (the unique index spans them all).
@@ -171,7 +170,11 @@ mod tests {
 
     fn create() -> Application {
         testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), crate::ConnectionsServiceProvider)
-            .with_envs([("DB_CONNECTION", "sqlite"), ("DATABASE_URL", "sqlite::memory:")])
+            .with_envs([
+                ("DB_CONNECTION", "sqlite"),
+                ("DATABASE_URL", "sqlite::memory:"),
+                ("CONNECTIONS_KEY_TYPE", crate::host_key_type()),
+            ])
             .create()
     }
 

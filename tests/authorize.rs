@@ -1,5 +1,7 @@
 //! `authorize`: the PHP Gate hook's answer, for a host policy to call.
 
+#![cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
+
 mod common;
 
 use connections_for_rust_laravel::{HasConnections, between, connections};
