@@ -42,3 +42,5 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
 - `PermissionSet` builds and subtracts in linear time.
 - `Connection::from_connector` takes the connector's own key; `Connection::is_live_and_active()`
   skips trashed rows.
+- A `ConnectionPermissionsChanged` listener reads the new permission set: the request cache is
+  forgotten before the event, not only after the transaction.

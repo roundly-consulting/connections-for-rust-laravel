@@ -44,6 +44,9 @@ impl RevokePermissions {
                 permissions: Json(next.clone())
             })
             .await?;
+            // Forgotten before the event: its listeners run at commit, inside this call, and
+            // must read the new set rather than the request's cached answer.
+            support::invalidate(connector, connectable).await;
             if previous != next {
                 events::dispatch(ConnectionPermissionsChanged {
                     connection: connection.clone(),
