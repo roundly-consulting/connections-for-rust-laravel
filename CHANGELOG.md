@@ -44,3 +44,6 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
   skips trashed rows.
 - A `ConnectionPermissionsChanged` listener reads the new permission set: the request cache is
   forgotten before the event, not only after the transaction.
+- `ConnectionsFake` records bulk verbs per target as the bulk actions write: `disconnect_many` /
+  `revoke_many` skip pairs without a live connection, and a failing `grant_many` / `revoke_many`
+  keeps the records of the targets before it.

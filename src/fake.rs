@@ -110,7 +110,10 @@ fn normalised(permissions: &[String]) -> Vec<String> {
 
 /// A pass-through [`ConnectionsApi`] that records every write, so a test asserts intent (PHP
 /// `Connections::fake()`). Reads and writes still run against the database; an operation is
-/// recorded once it succeeds.
+/// recorded once it succeeds. The bulk verbs record per target, as the bulk actions write: a pair
+/// they skip (no live connection) isn't recorded, and a failing target keeps the records of the
+/// ones before it. A single verb whose write committed but whose call still failed (a
+/// listener's error after the commit) isn't recorded.
 ///
 /// ```ignore
 /// let fake = Arc::new(ConnectionsFake::default());
@@ -658,8 +661,15 @@ impl ConnectionsApi for ConnectionsFake {
     }
 
     async fn disconnect_many(&self, connector: &ModelRef, connectables: &[ModelRef]) -> Result<()> {
-        self.inner.disconnect_many(connector, connectables).await?;
+        // The bulk disconnect skips a pair without a live connection: only the others are recorded.
+        let mut live = Vec::with_capacity(connectables.len());
         for connectable in connectables {
+            if self.inner.find(connector, connectable).await?.is_some() {
+                live.push(connectable);
+            }
+        }
+        self.inner.disconnect_many(connector, connectables).await?;
+        for connectable in live {
             self.record(RecordedOperation::new(
                 Verb::Disconnect,
                 connector,
@@ -777,17 +787,11 @@ impl ConnectionsApi for ConnectionsFake {
         connectables: &[ModelRef],
         permissions: Vec<String>,
     ) -> Result<Vec<Connection>> {
-        let connections = self
-            .inner
-            .grant_many(connector, connectables, permissions.clone())
-            .await?;
+        // Target by target, like the bulk grant (not a transaction): a failure keeps, and records,
+        // the grants before it.
+        let mut connections = Vec::with_capacity(connectables.len());
         for connectable in connectables {
-            self.record(RecordedOperation::new(
-                Verb::Grant,
-                connector,
-                connectable,
-                permissions.clone(),
-            ));
+            connections.push(self.grant(connector, connectable, permissions.clone()).await?);
         }
         Ok(connections)
     }
@@ -798,17 +802,14 @@ impl ConnectionsApi for ConnectionsFake {
         connectables: &[ModelRef],
         permissions: Vec<String>,
     ) -> Result<Vec<Connection>> {
-        let connections = self
-            .inner
-            .revoke_many(connector, connectables, permissions.clone())
-            .await?;
+        // Target by target, like the bulk revoke: a pair without a live connection is skipped (and
+        // not recorded), and a failure keeps, and records, the revokes before it.
+        let mut connections = Vec::with_capacity(connectables.len());
         for connectable in connectables {
-            self.record(RecordedOperation::new(
-                Verb::Revoke,
-                connector,
-                connectable,
-                permissions.clone(),
-            ));
+            if self.inner.find(connector, connectable).await?.is_none() {
+                continue;
+            }
+            connections.push(self.revoke(connector, connectable, permissions.clone()).await?);
         }
         Ok(connections)
     }

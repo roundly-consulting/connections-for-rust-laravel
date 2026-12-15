@@ -214,3 +214,44 @@ fn a_missing_permission_fails() {
 fn a_missing_permission_sync_fails() {
     ConnectionsFake::new().assert_permissions_synced(&ModelRef::new("user", 1), &ModelRef::new("team", 1), None);
 }
+
+#[laravel::test(app = common::create)]
+async fn bulk_verbs_record_only_the_targets_they_changed(app: Application) -> laravel::Result<()> {
+    let (fake, user, team) = faked(&app).await?;
+    let stranger = common::team().await?;
+    between(&user, &team).connect().await?;
+    let teams = [team.connection_ref(), stranger.connection_ref()];
+    // The bulk actions skip a pair without a live connection: so does the record.
+    from(&user).to_many(&teams).revoke_all(["x"]).await?;
+    fake.assert_revoked(&user, &team, Some("x"));
+    from(&user).to_many(&teams).disconnect_all().await?;
+    fake.assert_disconnected(&user, &team);
+    let touched = |verb: Verb| {
+        fake.recorded()
+            .into_iter()
+            .filter(|operation| operation.verb == verb && operation.connectable == Some(stranger.connection_ref()))
+            .count()
+    };
+    assert_eq!(touched(Verb::Revoke), 0, "never connected: nothing revoked");
+    assert_eq!(touched(Verb::Disconnect), 0, "never connected: nothing disconnected");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_failing_bulk_grant_records_the_targets_it_granted(app: Application) -> laravel::Result<()> {
+    let (fake, user, team) = faked(&app).await?;
+    let api: &dyn ConnectionsApi = fake.as_ref();
+    let refused = ModelRef::new(team.connection_ref().kind, "07");
+    let result = api
+        .grant_many(
+            &user.connection_ref(),
+            &[team.connection_ref(), refused],
+            vec!["g".to_owned()],
+        )
+        .await;
+    assert!(result.is_err());
+    // The first grant is stored (the bulk grant isn't a transaction), and recorded.
+    assert!(user.has_permission_through_connection(&team, "g", true).await?);
+    fake.assert_granted(&user, &team, Some("g"));
+    Ok(())
+}
