@@ -25,21 +25,31 @@ impl BlockConnection {
     /// [`NotFound`](crate::ConnectionsError::NotFound) without a live connection, or a database
     /// failure.
     pub async fn execute(&self, connector: &ModelRef, connectable: &ModelRef) -> Result<Connection> {
-        let mut connection = support::find_or_fail(connector, connectable).await?;
-        if connection.is_blocked() {
-            return Ok(connection);
-        }
-        support::guard_transition(connection.status, ConnectionStatus::Blocked)?;
-        let updated = update!(connection {
-            status: ConnectionStatus::Blocked
+        // Read under the row lock and written in the same transaction: of two concurrent calls,
+        // the second sees the first's write and changes nothing (no second event).
+        let written = support::transaction(async || {
+            let Some(mut connection) = support::lock_live(connector, connectable).await? else {
+                return Err(support::not_found(connector, connectable));
+            };
+            if connection.is_blocked() {
+                return Ok((connection, false));
+            }
+            support::guard_transition(connection.status, ConnectionStatus::Blocked)?;
+            update!(connection {
+                status: ConnectionStatus::Blocked
+            })
+            .await?;
+            Ok((connection, true))
         })
         .await;
         support::invalidate(connector, connectable).await;
-        updated?;
-        events::dispatch(ConnectionBlocked {
-            connection: connection.clone(),
-        })
-        .await?;
+        let (connection, changed) = written?;
+        if changed {
+            events::dispatch(ConnectionBlocked {
+                connection: connection.clone(),
+            })
+            .await?;
+        }
         Ok(connection)
     }
 }

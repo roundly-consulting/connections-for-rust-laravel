@@ -49,3 +49,5 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
   keeps the records of the targets before it.
 - `ConnectionsFake` matches models by their canonical key, as the real API reads them: in the
   `ulid-keys` build a lower-case ULID names the same model as the upper-case one.
+- Accept, block and disconnect read the pair under its row lock and write in one transaction: of
+  two concurrent calls on one pair only the first writes and dispatches its event.

@@ -112,3 +112,36 @@ async fn events_can_be_switched_off(app: Application) -> laravel::Result<()> {
         .assert_not_dispatched::<ConnectionRemoved>();
     Ok(())
 }
+
+/// Two concurrent calls on one pair: the second must see the first's write (one event), not the
+/// status both read before either wrote.
+#[laravel::test(app = common::create)]
+async fn concurrent_status_writes_announce_once(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (user, team) = pair().await?;
+    let (connector, connectable) = (
+        connections_for_rust_laravel::ModelRef::of(&user),
+        connections_for_rust_laravel::ModelRef::of(&team),
+    );
+    user.invite_connection(&team).await?;
+    let events = event::fake();
+    let api = connections_for_rust_laravel::connections().await?;
+    let (first, second) = tokio::join!(
+        api.accept(&connector, &connectable),
+        api.accept(&connector, &connectable)
+    );
+    first?;
+    second?;
+    events.assert_dispatched_times::<ConnectionAccepted>(1);
+    let (first, second) = tokio::join!(api.block(&connector, &connectable), api.block(&connector, &connectable));
+    first?;
+    second?;
+    events.assert_dispatched_times::<ConnectionBlocked>(1);
+    let (first, second) = tokio::join!(
+        api.disconnect(&connector, &connectable),
+        api.disconnect(&connector, &connectable)
+    );
+    assert!(first.is_ok() != second.is_ok(), "one disconnect, one NotFound");
+    events.assert_dispatched_times::<ConnectionRemoved>(1);
+    Ok(())
+}

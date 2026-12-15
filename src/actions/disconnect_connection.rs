@@ -24,13 +24,21 @@ impl DisconnectConnection {
     /// [`NotFound`](crate::ConnectionsError::NotFound) without a live connection, or a database
     /// failure.
     pub async fn execute(&self, connector: &ModelRef, connectable: &ModelRef) -> Result<()> {
-        let mut connection = support::find_or_fail(connector, connectable).await?;
-        let updated = update!(connection {
-            deleted_at: Some(time::now())
+        // Read under the row lock and trashed in the same transaction: of two concurrent calls,
+        // the second finds nothing to remove (no second event).
+        let trashed = support::transaction(async || {
+            let Some(mut connection) = support::lock_live(connector, connectable).await? else {
+                return Err(support::not_found(connector, connectable));
+            };
+            update!(connection {
+                deleted_at: Some(time::now())
+            })
+            .await?;
+            Ok(connection)
         })
         .await;
         support::invalidate(connector, connectable).await;
-        updated?;
+        let connection = trashed?;
         events::dispatch(ConnectionRemoved { connection }).await?;
         Ok(())
     }
