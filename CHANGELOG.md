@@ -47,3 +47,5 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
 - `ConnectionsFake` records bulk verbs per target as the bulk actions write: `disconnect_many` /
   `revoke_many` skip pairs without a live connection, and a failing `grant_many` / `revoke_many`
   keeps the records of the targets before it.
+- `ConnectionsFake` matches models by their canonical key, as the real API reads them: in the
+  `ulid-keys` build a lower-case ULID names the same model as the upper-case one.

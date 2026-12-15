@@ -37,7 +37,7 @@ pub fn key_for(connector: &ModelRef, connectable: &ModelRef) -> String {
     )
 }
 
-fn canonical_id(model: &ModelRef) -> String {
+pub(crate) fn canonical_id(model: &ModelRef) -> String {
     crate::keys::parse(&model.id).map_or_else(|| model.id.to_string(), |id| id.to_string())
 }
 

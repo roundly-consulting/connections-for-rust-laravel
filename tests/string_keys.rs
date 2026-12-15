@@ -8,8 +8,8 @@
 
 use connections_for_rust_laravel::data::SyncTarget;
 use connections_for_rust_laravel::{
-    Connection, ConnectionsError, ConnectionsServiceProvider, HasConnections, HostKey, ModelRef, cache_key,
-    connections, from, host_key_type,
+    Connection, ConnectionsError, ConnectionsServiceProvider, HasConnections, HostKey, ModelRef, RecordedOperation,
+    Verb, cache_key, connections, from, host_key_type,
 };
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
@@ -194,4 +194,23 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
         .boot()
         .await;
     assert!(upper.is_ok(), "the build's key type in any case boots");
+}
+
+/// The fake matches models as the real API reads them: a ULID in PHP's lower case is the same
+/// model as the upper-case `Ulid` spelling.
+#[cfg(feature = "ulid-keys")]
+#[test]
+fn the_fake_matches_a_ulid_in_either_case() {
+    let key = new_key().to_string();
+    let upper = ModelRef::new("club", key.clone());
+    let lower = ModelRef::new("club", key.to_lowercase());
+    let operation = RecordedOperation {
+        verb: Verb::Sync,
+        connector: Some(upper.clone()),
+        connectable: Some(upper.clone()),
+        permissions: Vec::new(),
+        targets: vec![upper],
+    };
+    assert!(operation.matches(Verb::Sync, Some(&lower), Some(&lower)));
+    assert!(operation.targets_are(std::slice::from_ref(&lower)));
 }

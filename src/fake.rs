@@ -87,14 +87,15 @@ impl RecordedOperation {
     }
 }
 
+/// Whether `a` and `b` name the same model, as the real API reads them (a ULID in either case).
 fn same(a: &ModelRef, b: &ModelRef) -> bool {
-    a.kind == b.kind && a.id.to_string() == b.id.to_string()
+    a.kind == b.kind && crate::cache::canonical_id(a) == crate::cache::canonical_id(b)
 }
 
 fn keys(models: &[ModelRef]) -> Vec<String> {
     let mut keys: Vec<String> = models
         .iter()
-        .map(|model| format!("{}#{}", model.kind, model.id))
+        .map(|model| format!("{}#{}", model.kind, crate::cache::canonical_id(model)))
         .collect();
     keys.sort();
     keys.dedup();
