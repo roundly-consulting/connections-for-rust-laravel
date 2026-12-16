@@ -9,6 +9,9 @@ All notable changes to `connections-for-rust-laravel` are documented in this fil
 ### Changed
 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys`, `HostKey` is the toolkit's `LowerUlid`: `connector_id` and `connectable_id` are
+  bound and stored lower case, as PHP's `HasUlids` writes them, so rows the PHP twin wrote match on
+  PostgreSQL and SQLite.
 - `connections()`, `ConnectionsManager` and the actions return an error instead of panicking
   outside a running application.
 - Host keys are read only in their canonical spelling: the string `"7"` is the integer `7`, and

@@ -14,9 +14,10 @@ compile_error!("enable one of the `ulid-keys` and `uuid-keys` features, not both
 /// A connector's or connectable's key as the `*_id` columns store it: an integer by default.
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// A connected model's key as the `*_id` columns store it (the `ulid-keys` feature).
+/// A connected model's key as the `*_id` columns store it (the `ulid-keys` feature), bound and
+/// stored lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = laravel::str::Ulid;
+pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// A connected model's key as the `*_id` columns store it (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -48,8 +49,8 @@ pub(crate) const fn described() -> &'static str {
 
 /// `key` as this build's host key, only in its canonical spelling, so one model never answers to
 /// two keys: an integer as `5` or `"5"` (never `"05"`, `"+5"` or `" 5"`); a UUID in its lowercase
-/// hyphenated form; a ULID in its 26 characters, all upper case (as `Ulid` prints it) or all lower
-/// case (as PHP's `HasUlids` stores it), never mixed.
+/// hyphenated form; a ULID in its 26 characters, all upper case or all lower case (as PHP's
+/// `HasUlids` stores it, and as it is bound), never mixed.
 #[must_use]
 pub(crate) fn parse(key: &RefKey) -> Option<HostKey> {
     #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
@@ -68,12 +69,7 @@ pub(crate) fn parse(key: &RefKey) -> Option<HostKey> {
         let RefKey::String(text) = key else {
             return None;
         };
-        if *text != text.to_ascii_uppercase() && *text != text.to_ascii_lowercase() {
-            return None;
-        }
-        text.parse::<HostKey>()
-            .ok()
-            .filter(|ulid| ulid.to_string().eq_ignore_ascii_case(text))
+        text.parse::<HostKey>().ok()
     }
 }
 
@@ -92,7 +88,7 @@ pub(crate) fn fake(fake: &mut laravel::model::Faker) -> HostKey {
     #[cfg(feature = "ulid-keys")]
     {
         let _ = fake;
-        laravel::str::ulid()
+        HostKey::generate()
     }
 }
 
@@ -133,7 +129,10 @@ mod tests {
     fn ulid_keys_are_canonical() {
         let spelled = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
         let parsed = parse(&RefKey::String(spelled.into()));
-        assert_eq!(parsed.map(|id| id.to_string()).as_deref(), Some(spelled));
+        assert_eq!(
+            parsed.map(|id| id.to_string()).as_deref(),
+            Some(spelled.to_lowercase().as_str())
+        );
         assert_eq!(
             parse(&RefKey::String(spelled.to_lowercase())),
             parsed,

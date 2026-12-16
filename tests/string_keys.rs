@@ -42,7 +42,7 @@ fn new_key() -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        laravel::str::ulid()
+        HostKey::from(laravel::str::ulid())
     }
 }
 
@@ -197,14 +197,14 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
 }
 
 /// The fake matches models as the real API reads them: a ULID in PHP's lower case is the same
-/// model as the upper-case `Ulid` spelling.
+/// model as its upper-case spelling.
 #[cfg(feature = "ulid-keys")]
 #[test]
 fn the_fake_matches_a_ulid_in_either_case() {
     use connections_for_rust_laravel::{RecordedOperation, Verb};
 
     let key = new_key().to_string();
-    let upper = ModelRef::new("club", key.clone());
+    let upper = ModelRef::new("club", key.to_uppercase());
     let lower = ModelRef::new("club", key.to_lowercase());
     let operation = RecordedOperation {
         verb: Verb::Sync,
@@ -215,4 +215,25 @@ fn the_fake_matches_a_ulid_in_either_case() {
     };
     assert!(operation.matches(Verb::Sync, Some(&lower), Some(&lower)));
     assert!(operation.targets_are(std::slice::from_ref(&lower)));
+}
+
+/// Q28: ULID keys are bound and stored lower case, as PHP's `HasUlids` writes them, so rows the PHP
+/// twin wrote match.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = keyed)]
+async fn ulid_keys_are_stored_lower_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (ada, chess) = (member().await?, club().await?);
+    ada.connect_to(&chess, None, None, None).await?;
+    let lower = |rows: &[String]| !rows.is_empty() && rows.iter().all(|row| *row == row.to_lowercase());
+    for (table, column) in [
+        ("members", "id"),
+        ("connections", "connector_id"),
+        ("connections", "connectable_id"),
+    ] {
+        let rows: Vec<String> = laravel::db::table(table).select([column]).pluck(column).await?;
+        assert!(lower(&rows), "{table}.{column}: {rows:?}");
+    }
+    assert!(ada.is_connected_to(&chess).await?);
+    Ok(())
 }
