@@ -2,9 +2,9 @@
 //! (`morphKey(.., KeyType::fromConfig('connections.key_type'))`): bigint keys by default, UUID or
 //! ULID keys with the `uuid-keys` / `ulid-keys` feature.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("connections", |table| {
             table.id();

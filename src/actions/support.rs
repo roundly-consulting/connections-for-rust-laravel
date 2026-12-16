@@ -103,9 +103,12 @@ pub(crate) async fn transaction<T, F>(work: F) -> Result<T>
 where
     F: AsyncFnOnce() -> Result<T> + Clone,
 {
-    laravel::db::transaction_with_attempts(3, async move |_tx| work().await.map_err(into_framework))
-        .await
-        .map_err(ConnectionsError::lift)
+    // Boxed: 0.3's transaction future is large, and every action awaits this one.
+    Box::pin(laravel::db::transaction_with_attempts(3, async move |_tx| {
+        work().await.map_err(into_framework)
+    }))
+    .await
+    .map_err(ConnectionsError::lift)
 }
 
 /// The framework error for a package error: a wrapped framework error unwrapped (the deadlock
@@ -163,7 +166,8 @@ pub(crate) fn resolve_expiry(
 mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    use laravel::db::sqlx::{self, ConnectOptions};
+    use laravel::config::database::{ConnectionConfig, SqliteOptions};
+    use laravel::db::{AssertSqlSafe, DatabaseManager};
     use laravel::testing::prelude::*;
 
     use super::*;
@@ -181,16 +185,26 @@ mod tests {
     /// A real `SQLITE_BUSY` from a second writer: the error the deadlock retry replays.
     async fn busy() -> laravel::Error {
         let path = std::env::temp_dir().join(format!("connections-busy-{}.sqlite", std::process::id()));
-        let options = sqlx::sqlite::SqliteConnectOptions::new()
+        let options = SqliteOptions::new()
             .filename(&path)
             .create_if_missing(true)
             .busy_timeout(std::time::Duration::ZERO);
-        let mut first = options.clone().connect().await.unwrap();
-        let mut second = options.connect().await.unwrap();
-        sqlx::query("BEGIN IMMEDIATE").execute(&mut first).await.unwrap();
-        let error = sqlx::query("BEGIN IMMEDIATE").execute(&mut second).await.unwrap_err();
+        let manager = laravel::resolve::<DatabaseManager>().await.unwrap();
+        let first = manager.connect(ConnectionConfig::sqlite(options.clone())).unwrap();
+        let second = manager.connect(ConnectionConfig::sqlite(options)).unwrap();
+        let write = || AssertSqlSafe("insert into busy (x) values (1)");
+        first
+            .query(AssertSqlSafe("create table if not exists busy (x integer)"))
+            .statement()
+            .await
+            .unwrap();
+        let mut holder = first.begin().await.unwrap();
+        holder.query(write()).statement().await.unwrap();
+        let mut waiter = second.begin().await.unwrap();
+        let error = waiter.query(write()).statement().await.unwrap_err();
+        drop((waiter, holder));
         let _ = std::fs::remove_file(&path);
-        laravel::Error::from(error)
+        error
     }
 
     #[laravel::test(app = create)]
