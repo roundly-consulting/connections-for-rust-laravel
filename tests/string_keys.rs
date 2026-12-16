@@ -8,8 +8,8 @@
 
 use connections_for_rust_laravel::data::SyncTarget;
 use connections_for_rust_laravel::{
-    Connection, ConnectionsError, ConnectionsServiceProvider, HasConnections, HostKey, ModelRef, RecordedOperation,
-    Verb, cache_key, connections, from, host_key_type,
+    Connection, ConnectionsError, ConnectionsServiceProvider, HasConnections, HostKey, ModelRef, cache_key,
+    connections, from, host_key_type,
 };
 use laravel::foundation::ApplicationBuilder;
 use laravel::model::{create, model};
@@ -201,6 +201,8 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
 #[cfg(feature = "ulid-keys")]
 #[test]
 fn the_fake_matches_a_ulid_in_either_case() {
+    use connections_for_rust_laravel::{RecordedOperation, Verb};
+
     let key = new_key().to_string();
     let upper = ModelRef::new("club", key.clone());
     let lower = ModelRef::new("club", key.to_lowercase());
