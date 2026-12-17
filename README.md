@@ -28,7 +28,7 @@ table, same rules.
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add connections-for-rust-laravel
@@ -40,7 +40,7 @@ or `database-sqlite`) completes the build. Models keyed by UUID or ULID (`CONNEC
 enable the matching feature:
 
 ```toml
-connections-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"
+connections-for-rust-laravel = { version = "0.2", features = ["uuid-keys"] } # or "ulid-keys"
 ```
 
 Register the provider; its migration runs with yours:

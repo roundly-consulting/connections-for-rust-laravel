@@ -17,7 +17,7 @@ pub type HostKey = i64;
 /// A connected model's key as the `*_id` columns store it (the `ulid-keys` feature), bound and
 /// stored lower case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 /// A connected model's key as the `*_id` columns store it (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -69,7 +69,7 @@ pub(crate) fn parse(key: &RefKey) -> Option<HostKey> {
         let RefKey::String(text) = key else {
             return None;
         };
-        text.parse::<HostKey>().ok()
+        package_toolkit_for_rust_laravel::ulid::parse_one_case(text)
     }
 }
 
@@ -88,7 +88,7 @@ pub(crate) fn fake(fake: &mut laravel::model::Faker) -> HostKey {
     #[cfg(feature = "ulid-keys")]
     {
         let _ = fake;
-        HostKey::generate()
+        laravel::str::ulid()
     }
 }
 

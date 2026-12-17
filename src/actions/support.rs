@@ -103,7 +103,7 @@ pub(crate) async fn transaction<T, F>(work: F) -> Result<T>
 where
     F: AsyncFnOnce() -> Result<T> + Clone,
 {
-    // Boxed: 0.3's transaction future is large, and every action awaits this one.
+    // Boxed: the transaction future is large, and every action awaits this one.
     Box::pin(laravel::db::transaction_with_attempts(3, async move |_tx| {
         work().await.map_err(into_framework)
     }))
@@ -200,9 +200,13 @@ mod tests {
             .unwrap();
         let mut holder = first.begin().await.unwrap();
         holder.query(write()).statement().await.unwrap();
-        let mut waiter = second.begin().await.unwrap();
-        let error = waiter.query(write()).statement().await.unwrap_err();
-        drop((waiter, holder));
+        // SQLite transactions begin `IMMEDIATE` (Laravel Rust 0.4): the second writer meets the
+        // lock at `begin()`, before its first write.
+        let error = match second.begin().await {
+            Err(error) => error,
+            Ok(mut waiter) => waiter.query(write()).statement().await.unwrap_err(),
+        };
+        drop(holder);
         let _ = std::fs::remove_file(&path);
         error
     }
